@@ -1,14 +1,50 @@
-version: "3"
+version: "3.9"
 
 services:
-  frontend:
-    build: ./frontend
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+
+  server:
+    build:
+      context: .
+      dockerfile: docker/server.Dockerfile
+    ports:
+      - "5000:5000"
+    depends_on:
+      - mongo
+      - redis
+    environment:
+      - MONGO_URI=mongodb://mongo:27017/yourdb
+      - REDIS_HOST=redis
+    restart: unless-stopped
+
+  client:
+    build:
+      context: .
+      dockerfile: docker/client.Dockerfile
     ports:
       - "3000:3000"
     depends_on:
-      - backend
+      - server
+    restart: unless-stopped
 
-  backend:
-    build: ./backend
-    ports:
-      - "5000:5000"
+  runner:
+    build:
+      context: .
+      dockerfile: docker/runner/Dockerfile
+    image: campusarena-runner:latest
+    command: ["sh", "-c", "echo runner ready && tail -f /dev/null"]
+
+volumes:
+  mongo_data:
